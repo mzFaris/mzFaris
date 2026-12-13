@@ -1,0 +1,42 @@
+name: Update language bar
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # nightly, 03:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/generate_language_bar.py
+      - .github/workflows/language-bar.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: language-bar
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Regenerate language bar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_USER: ${{ github.repository_owner }}
+        run: python3 scripts/generate_language_bar.py
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain -- assets/language-bar.svg)" ]; then
+            echo "Language bar is up to date."
+            exit 0
+          fi
+          git add assets/language-bar.svg
+          git commit -m "chore: update language bar"
+          git push
